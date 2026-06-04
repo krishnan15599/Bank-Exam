@@ -14,7 +14,7 @@ function getProjectRef() {
     return null;
   }
 }
-
+// krishnan
 function hasAuthCookie(request: NextRequest) {
   const projectRef = getProjectRef();
   if (!projectRef) return false;
