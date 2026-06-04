@@ -1,5 +1,6 @@
 import { slugify } from "@/lib/slugify";
-import type { Subject, SubjectKey, TopicContent } from "@/types/bank-exam";
+import { numberSystemStudyContent } from "@/data/number-system";
+import type { PracticeQuestion, StructuredQuestion, Subject, SubjectKey, TopicContent } from "@/types/bank-exam";
 
 const createQuestions = (subjectTitle: string, topicTitle: string) => [
   {
@@ -30,6 +31,19 @@ const createQuestions = (subjectTitle: string, topicTitle: string) => [
   },
 ];
 
+const structuredToPracticeQuestion = (
+  question: StructuredQuestion,
+  index: number,
+  subjectTitle: string,
+  topicTitle: string,
+): PracticeQuestion => ({
+  id: slugify(`${subjectTitle}-${topicTitle}-test-${index + 1}-${question.topic}`),
+  question: question.question,
+  options: question.options,
+  answerIndex: Math.max(0, question.options.findIndex((option) => option === question.correctAnswer)),
+  explanation: question.detailedExplanation,
+});
+
 const createTopic = (
   subjectKey: SubjectKey,
   subjectTitle: string,
@@ -39,6 +53,7 @@ const createTopic = (
   importantPoints: string[],
   examTricks: string[],
   revisionNotes: string[],
+  studyContent?: TopicContent["studyContent"],
 ): TopicContent => ({
   id: `${subjectKey}:${slugify(topicTitle)}`,
   slug: slugify(topicTitle),
@@ -66,6 +81,39 @@ const createTopic = (
     `Keep a one-page revision sheet for ${topicTitle}.`,
     `Revisit the key pattern after every practice set.`,
   ],
+  studyContent,
+});
+
+const createNumberSystemTopic = (subjectKey: SubjectKey, subjectTitle: string, topicTitle: string): TopicContent => ({
+  id: `${subjectKey}:${slugify(topicTitle)}`,
+  slug: slugify(topicTitle),
+  title: topicTitle,
+  overview: numberSystemStudyContent.topicInformation.description,
+  theoryNotes: numberSystemStudyContent.theorySection.map(
+    (section) => `${section.heading}: ${section.explanation} Examples: ${section.examples.join(", ")}`,
+  ),
+  importantPoints: numberSystemStudyContent.importantConcepts.map(
+    (concept) => `${concept.concept}: ${concept.explanation} Example: ${concept.example}`,
+  ),
+  examTricks: numberSystemStudyContent.shortcutTricks.map(
+    (trick) => `${trick.trick}: ${trick.explanation} Example: ${trick.example} Tip: ${trick.timeSavingTip}`,
+  ),
+  formulaBox: numberSystemStudyContent.formulaBox,
+  previousYearQuestions: numberSystemStudyContent.previousYearQuestions.map(
+    (item) => `${item.question} Answer: ${item.correctAnswer}. ${item.detailedExplanation}`,
+  ),
+  practiceQuestions: numberSystemStudyContent.topicTest.map((item, index) =>
+    structuredToPracticeQuestion(item, index, subjectTitle, topicTitle),
+  ),
+  detailedSolutions: numberSystemStudyContent.topicTest.slice(0, 3).map(
+    (item) => `${item.question} -> ${item.detailedExplanation}`,
+  ),
+  revisionNotes: numberSystemStudyContent.quickRevisionNotes,
+  quickNotes: [
+    "Number System is built on classification, divisibility, and pattern recognition.",
+    "Use digit-sum rules, remainder cycles, and HCF/LCM shortcuts whenever possible.",
+  ],
+  studyContent: numberSystemStudyContent,
 });
 
 const subjectData = [
@@ -77,18 +125,26 @@ const subjectData = [
     topics: [
       ["Number System", "Master divisibility, factors, and place value rules."],
       ["Simplification", "Use BODMAS and quick arithmetic reduction."],
+      ["BODMAS", "Apply bracket, order, division, multiplication, addition, and subtraction rules correctly."],
       ["Approximation", "Round smartly and preserve expected accuracy."],
+      ["Arithmetic", "Build a strong base across the most commonly repeated calculation topics."],
       ["Percentage", "Convert ratios, fractions, and percent changes quickly."],
-      ["Profit and Loss", "Focus on CP, SP, profit, loss, and mark-up patterns."],
       ["Ratio and Proportion", "Understand comparison, scaling, and mixture logic."],
+      ["Partnership", "Track capital share, time, and profit sharing."],
       ["Average", "Use weighted thinking and replacement-based approaches."],
+      ["Profit and Loss", "Focus on CP, SP, profit, loss, and mark-up patterns."],
       ["Simple Interest", "Learn principal, rate, and time relationships."],
       ["Compound Interest", "Focus on compounding and growth patterns."],
       ["Time and Work", "Use efficiency and work-rate methods."],
+      ["Pipes and Cisterns", "Convert inlet and outlet flow into work-rate style questions."],
       ["Time Speed Distance", "Relate motion, average speed, and relative speed."],
-      ["Partnership", "Track capital share, time, and profit sharing."],
-      ["Mixture and Allegation", "Balance quantities using weighted averages."],
+      ["Boat and Stream", "Handle upstream, downstream, and current-based motion problems."],
+      ["Ages", "Use equations and ratio logic to compare present and past ages."],
+      ["Mixtures and Allegations", "Balance quantities using weighted averages."],
       ["Data Interpretation", "Read tables, charts, and graphs accurately."],
+      ["Quadratic Equations", "Solve second-degree equations using factorization or formula methods."],
+      ["Missing Number Series", "Find the hidden pattern in partially incomplete sequences."],
+      ["Wrong Number Series", "Identify the term that breaks the series pattern."],
     ],
   },
   {
@@ -100,12 +156,17 @@ const subjectData = [
       ["Alphabet Series", "Find letter patterns, shifts, and position changes."],
       ["Number Series", "Detect the rule behind the sequence."],
       ["Coding Decoding", "Identify symbol, number, and word substitutions."],
-      ["Blood Relation", "Trace family links with accuracy."],
+      ["Blood Relations", "Trace family links with accuracy."],
       ["Direction Sense", "Track turns, distances, and orientation."],
       ["Syllogism", "Apply set logic with statements and conclusions."],
+      ["Input Output", "Track transformations and ordering rules across each stage."],
+      ["Data Sufficiency", "Decide whether the given statements are enough to solve."],
       ["Seating Arrangement", "Manage position, order, and constraints."],
-      ["Puzzle", "Solve multi-condition arrangement problems."],
-      ["Ranking", "Understand order, rank, and comparative position."],
+      ["Circular Arrangement", "Handle circular seating and directional constraints."],
+      ["Floor Based Puzzles", "Map people or objects to floors using clues."],
+      ["Box Puzzles", "Place items into boxes while satisfying all conditions."],
+      ["Month/Date Puzzles", "Arrange events, people, and dates across a calendar frame."],
+      ["Order & Ranking", "Understand order, rank, and comparative position."],
       ["Inequality", "Work with greater than, less than, and equality chains."],
     ],
   },
@@ -116,15 +177,18 @@ const subjectData = [
     accent: "from-indigo-600 to-blue-500",
     topics: [
       ["Grammar", "Strengthen rules for sentence correctness."],
-      ["Parts of Speech", "Recognize function-based word categories."],
+      ["Noun", "Recognize naming words and their roles in sentences."],
+      ["Pronoun", "Understand words that replace nouns."],
+      ["Verb", "Identify action and linking words accurately."],
       ["Tenses", "Identify time reference and correct verb forms."],
-      ["Subject Verb Agreement", "Match subject number with verb form."],
       ["Articles", "Use a, an, and the with precision."],
       ["Prepositions", "Choose the right relationship words."],
-      ["Error Detection", "Spot grammatical mistakes quickly."],
       ["Reading Comprehension", "Extract meaning from passages efficiently."],
       ["Cloze Test", "Use context to fill blanks correctly."],
-      ["Vocabulary", "Build synonyms, antonyms, and usage strength."],
+      ["Error Detection", "Spot grammatical mistakes quickly."],
+      ["Fill in the Blanks", "Use grammar and vocabulary clues to complete sentences."],
+      ["Para Jumbles", "Reorder mixed sentences into a logical passage."],
+      ["Sentence Improvement", "Choose the best corrected version of a sentence."],
     ],
   },
   {
@@ -134,11 +198,12 @@ const subjectData = [
     accent: "from-sky-700 to-blue-500",
     topics: [
       ["RBI", "Understand the role and functions of the central bank."],
+      ["Monetary Policy", "Learn how RBI uses policy tools to manage money supply."],
       ["Repo Rate", "Know how RBI lends to banks against securities."],
-      ["Reverse Repo Rate", "Understand liquidity absorption by RBI."],
+      ["Reverse Repo", "Understand liquidity absorption by RBI."],
       ["CRR", "Track the cash banks keep with RBI."],
       ["SLR", "Learn the statutory liquidity ratio requirements."],
-      ["Bank Accounts", "Study account types and common features."],
+      ["Banking Terms", "Study common banking and finance terminology."],
       ["NPA", "Know what makes an asset non-performing."],
       ["UPI", "Understand instant payment architecture."],
       ["NEFT", "Learn batch-based fund transfer mechanics."],
@@ -154,15 +219,17 @@ const subjectData = [
     accent: "from-cyan-700 to-blue-600",
     topics: [
       ["Computer Fundamentals", "Learn system basics and terminology."],
-      ["Hardware", "Identify physical input, processing, and storage parts."],
-      ["Software", "Understand system and application programs."],
+      ["Hardware & Software", "Identify physical components and the programs that run on them."],
       ["Memory", "Compare primary and secondary memory."],
       ["Input Devices", "Know tools used to enter data."],
       ["Output Devices", "Recognize devices used to display results."],
-      ["Operating System", "Study process, file, and device management."],
-      ["MS Office", "Review word, sheet, and presentation tools."],
+      ["Operating Systems", "Study process, file, and device management."],
+      ["MS Word", "Learn document creation, formatting, and editing tools."],
+      ["MS Excel", "Practice spreadsheet, formulas, and data handling basics."],
+      ["MS PowerPoint", "Understand slide creation and presentation features."],
       ["Networking", "Understand LAN, WAN, and network components."],
       ["Internet", "Know web services, browsers, and protocols."],
+      ["Cyber Security Basics", "Recognize common threats, safe practices, and basic protection methods."],
     ],
   },
   {
@@ -192,28 +259,30 @@ export const subjects: Subject[] = subjectData.map((subject) => ({
   accent: subject.accent,
   route: `/${subject.key}`,
   topics: subject.topics.map(([topicTitle, overview]) =>
-    createTopic(
-      subject.key,
-      subject.title,
-      topicTitle,
-      overview,
-      [
-        `Key formula/relationship for ${topicTitle}: keep the standard rule at the top of your notes.`,
-        `If a question is time-based or calculation-heavy, rewrite it in smaller steps before solving.`,
-      ],
-      [
-        `Cover the basic definition and the common bank exam pattern for ${topicTitle}.`,
-        `Practice both direct and mixed questions to avoid surprises in the exam.`,
-      ],
-      [
-        `Eliminate obviously wrong choices before calculating when possible.`,
-        `For ${topicTitle}, many questions can be solved faster by choosing the standard method instead of the longest one.`,
-      ],
-      [
-        `Revise ${topicTitle} every few days for short intervals.`,
-        `Keep one formula or rule card for quick recall before mocks.`,
-      ],
-    ),
+    subject.key === "quantitative-aptitude" && topicTitle === "Number System"
+      ? createNumberSystemTopic(subject.key, subject.title, topicTitle)
+      : createTopic(
+          subject.key,
+          subject.title,
+          topicTitle,
+          overview,
+          [
+            `Key formula/relationship for ${topicTitle}: keep the standard rule at the top of your notes.`,
+            `If a question is time-based or calculation-heavy, rewrite it in smaller steps before solving.`,
+          ],
+          [
+            `Cover the basic definition and the common bank exam pattern for ${topicTitle}.`,
+            `Practice both direct and mixed questions to avoid surprises in the exam.`,
+          ],
+          [
+            `Eliminate obviously wrong choices before calculating when possible.`,
+            `For ${topicTitle}, many questions can be solved faster by choosing the standard method instead of the longest one.`,
+          ],
+          [
+            `Revise ${topicTitle} every few days for short intervals.`,
+            `Keep one formula or rule card for quick recall before mocks.`,
+          ],
+        ),
   ),
 }));
 

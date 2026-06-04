@@ -14,6 +14,63 @@ export type PracticeQuestion = {
   explanation: string;
 };
 
+export type StructuredQuestion = {
+  question: string;
+  options: string[];
+  correctAnswer: string;
+  detailedExplanation: string;
+  difficulty: string;
+  topic: string;
+};
+
+export type TopicInformation = {
+  title: string;
+  description: string;
+  difficultyLevel: string;
+  estimatedStudyTime: string;
+};
+
+export type TheorySection = {
+  heading: string;
+  explanation: string;
+  examples: string[];
+};
+
+export type ConceptSection = {
+  concept: string;
+  explanation: string;
+  example: string;
+};
+
+export type ShortcutTrick = {
+  trick: string;
+  explanation: string;
+  example: string;
+  timeSavingTip: string;
+};
+
+export type MistakeItem = {
+  mistake: string;
+  howToAvoid: string;
+};
+
+export type TopicStudyContent = {
+  topicInformation: TopicInformation;
+  theorySection: TheorySection[];
+  importantConcepts: ConceptSection[];
+  shortcutTricks: ShortcutTrick[];
+  quickRevisionNotes: string[];
+  formulaBox: string[];
+  commonMistakes: MistakeItem[];
+  previousYearQuestions: StructuredQuestion[];
+  practiceQuestions: {
+    easy: StructuredQuestion[];
+    medium: StructuredQuestion[];
+    hard: StructuredQuestion[];
+  };
+  topicTest: StructuredQuestion[];
+};
+
 export type TopicContent = {
   id: string;
   slug: string;
@@ -28,6 +85,7 @@ export type TopicContent = {
   detailedSolutions: string[];
   revisionNotes: string[];
   quickNotes: string[];
+  studyContent?: TopicStudyContent;
 };
 
 export type Subject = {

@@ -181,7 +181,7 @@ export function HomePage() {
                     ))}
                   </div>
                   <Button variant="outline" className="w-full" asChild>
-                    <Link href={`${subject.route}?topic=${subject.topics[0].slug}`}>Open subject</Link>
+                    <Link href={subject.route}>Open subject</Link>
                   </Button>
                 </CardContent>
               </Card>
