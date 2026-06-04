@@ -1,5 +1,5 @@
 import { slugify } from "@/lib/slugify";
-import { numberSystemStudyContent } from "@/data/number-system";
+import { getTopicStudyContent } from "@/data/topic-study-registry";
 import type { PracticeQuestion, StructuredQuestion, Subject, SubjectKey, TopicContent } from "@/types/bank-exam";
 
 const createQuestions = (subjectTitle: string, topicTitle: string) => [
@@ -84,37 +84,70 @@ const createTopic = (
   studyContent,
 });
 
-const createNumberSystemTopic = (subjectKey: SubjectKey, subjectTitle: string, topicTitle: string): TopicContent => ({
-  id: `${subjectKey}:${slugify(topicTitle)}`,
-  slug: slugify(topicTitle),
-  title: topicTitle,
-  overview: numberSystemStudyContent.topicInformation.description,
-  theoryNotes: numberSystemStudyContent.theorySection.map(
-    (section) => `${section.heading}: ${section.explanation} Examples: ${section.examples.join(", ")}`,
-  ),
-  importantPoints: numberSystemStudyContent.importantConcepts.map(
-    (concept) => `${concept.concept}: ${concept.explanation} Example: ${concept.example}`,
-  ),
-  examTricks: numberSystemStudyContent.shortcutTricks.map(
-    (trick) => `${trick.trick}: ${trick.explanation} Example: ${trick.example} Tip: ${trick.timeSavingTip}`,
-  ),
-  formulaBox: numberSystemStudyContent.formulaBox,
-  previousYearQuestions: numberSystemStudyContent.previousYearQuestions.map(
-    (item) => `${item.question} Answer: ${item.correctAnswer}. ${item.detailedExplanation}`,
-  ),
-  practiceQuestions: numberSystemStudyContent.topicTest.map((item, index) =>
-    structuredToPracticeQuestion(item, index, subjectTitle, topicTitle),
-  ),
-  detailedSolutions: numberSystemStudyContent.topicTest.slice(0, 3).map(
-    (item) => `${item.question} -> ${item.detailedExplanation}`,
-  ),
-  revisionNotes: numberSystemStudyContent.quickRevisionNotes,
-  quickNotes: [
-    "Number System is built on classification, divisibility, and pattern recognition.",
-    "Use digit-sum rules, remainder cycles, and HCF/LCM shortcuts whenever possible.",
-  ],
-  studyContent: numberSystemStudyContent,
-});
+const createStudyTopic = (
+  subjectKey: SubjectKey,
+  subjectTitle: string,
+  topicTitle: string,
+  overview: string,
+): TopicContent => {
+  const topicSlug = slugify(topicTitle);
+  const studyContent = getTopicStudyContent(subjectKey, topicSlug);
+
+  if (!studyContent) {
+    return createTopic(
+      subjectKey,
+      subjectTitle,
+      topicTitle,
+      overview,
+      [
+        `Key formula/relationship for ${topicTitle}: keep the standard rule at the top of your notes.`,
+        `If a question is time-based or calculation-heavy, rewrite it in smaller steps before solving.`,
+      ],
+      [
+        `Cover the basic definition and the common bank exam pattern for ${topicTitle}.`,
+        `Practice both direct and mixed questions to avoid surprises in the exam.`,
+      ],
+      [
+        `Eliminate obviously wrong choices before calculating when possible.`,
+        `For ${topicTitle}, many questions can be solved faster by choosing the standard method instead of the longest one.`,
+      ],
+      [
+        `Revise ${topicTitle} every few days for short intervals.`,
+        `Keep one formula or rule card for quick recall before mocks.`,
+      ],
+    );
+  }
+
+  return {
+    id: `${subjectKey}:${topicSlug}`,
+    slug: topicSlug,
+    title: topicTitle,
+    overview,
+    theoryNotes: studyContent.theorySection.map((section) => `${section.heading}: ${section.explanation} Examples: ${section.examples.join(", ")}`),
+    importantPoints: studyContent.importantConcepts.map(
+      (concept) => `${concept.concept}: ${concept.explanation} Example: ${concept.example}`,
+    ),
+    examTricks: studyContent.shortcutTricks.map(
+      (trick) => `${trick.trick}: ${trick.explanation} Example: ${trick.example} Tip: ${trick.timeSavingTip}`,
+    ),
+    formulaBox: studyContent.formulaBox,
+    previousYearQuestions: studyContent.previousYearQuestions.map(
+      (item) => `${item.question} Answer: ${item.correctAnswer}. ${item.detailedExplanation}`,
+    ),
+    practiceQuestions: studyContent.topicTest.map((item, index) =>
+      structuredToPracticeQuestion(item, index, subjectTitle, topicTitle),
+    ),
+    detailedSolutions: studyContent.topicTest.slice(0, 3).map(
+      (item) => `${item.question} -> ${item.detailedExplanation}`,
+    ),
+    revisionNotes: studyContent.quickRevisionNotes,
+    quickNotes: [
+      `${topicTitle} is a high-frequency topic in ${subjectTitle}.`,
+      "Use the topic card, quick notes, and question mode together for revision.",
+    ],
+    studyContent,
+  };
+};
 
 const subjectData = [
   {
@@ -259,8 +292,8 @@ export const subjects: Subject[] = subjectData.map((subject) => ({
   accent: subject.accent,
   route: `/${subject.key}`,
   topics: subject.topics.map(([topicTitle, overview]) =>
-    subject.key === "quantitative-aptitude" && topicTitle === "Number System"
-      ? createNumberSystemTopic(subject.key, subject.title, topicTitle)
+    subject.key === "quantitative-aptitude" || subject.key === "reasoning"
+      ? createStudyTopic(subject.key, subject.title, topicTitle, overview)
       : createTopic(
           subject.key,
           subject.title,
