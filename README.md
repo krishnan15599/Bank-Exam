@@ -21,7 +21,7 @@ NEXT_PUBLIC_SUPABASE_ANON_KEY=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 DATABASE_URL=
 DIRECT_URL=
-NEXT_PUBLIC_SITE_URL=https://your-vercel-domain.vercel.app
+NEXT_PUBLIC_SITE_URL=https://bank-exam.vercel.app
 ```
 
 ## Supabase setup
@@ -29,7 +29,7 @@ NEXT_PUBLIC_SITE_URL=https://your-vercel-domain.vercel.app
 1. Create a Supabase project.
 2. Run the SQL in `supabase/schema.sql` in the SQL editor.
 3. Enable email/password auth in Supabase.
-4. Set the auth redirect URL to your local and production reset-password URLs.
+4. In Supabase Auth, set the site URL to `https://bank-exam.vercel.app` and add allowed redirect URLs for `https://bank-exam.vercel.app/login` and `https://bank-exam.vercel.app/reset-password`.
 5. Add the environment variables above to Vercel.
 6. Run `npm run db:push` or `npx prisma db push` if you want Prisma to sync the schema to your database.
 
@@ -46,7 +46,7 @@ npm run dev
 1. Push the repo to GitHub.
 2. Import the project into Vercel.
 3. Add the Supabase environment variables in the Vercel project settings.
-4. Set `NEXT_PUBLIC_SITE_URL` to your production domain.
+4. Set `NEXT_PUBLIC_SITE_URL` to `https://bank-exam.vercel.app`.
 5. Deploy.
 
 ## Architecture notes

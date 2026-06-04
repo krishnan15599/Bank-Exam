@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/supabase/server";
+import { getSiteUrl } from "@/lib/env";
 
 export type AuthActionState = {
   error?: string;
@@ -27,6 +28,7 @@ export async function signInAction(_: AuthActionState, formData: FormData): Prom
 
 export async function signUpAction(_: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const supabase = await createSupabaseServerClient();
+  const siteUrl = getSiteUrl();
   const name = String(formData.get("name") ?? "").trim();
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
@@ -38,7 +40,10 @@ export async function signUpAction(_: AuthActionState, formData: FormData): Prom
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { data: { name } },
+    options: {
+      data: { name },
+      emailRedirectTo: `${siteUrl}/login`,
+    },
   });
 
   if (error) {
@@ -52,6 +57,7 @@ export async function signUpAction(_: AuthActionState, formData: FormData): Prom
 
 export async function forgotPasswordAction(_: AuthActionState, formData: FormData): Promise<AuthActionState> {
   const supabase = await createSupabaseServerClient();
+  const siteUrl = getSiteUrl();
   const email = String(formData.get("email") ?? "").trim();
 
   if (!email) {
@@ -59,7 +65,7 @@ export async function forgotPasswordAction(_: AuthActionState, formData: FormDat
   }
 
   const { error } = await supabase.auth.resetPasswordForEmail(email, {
-    redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000"}/reset-password`,
+    redirectTo: `${siteUrl}/reset-password`,
   });
 
   if (error) {

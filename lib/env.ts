@@ -9,3 +9,13 @@ export function getSupabaseEnv() {
 
   return { url, anonKey };
 }
+
+export function getSiteUrl() {
+  const configuredUrl = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/$/, "");
+
+  if (configuredUrl) {
+    return configuredUrl;
+  }
+
+  return process.env.NODE_ENV === "development" ? "http://localhost:3000" : "https://bank-exam.vercel.app";
+}
