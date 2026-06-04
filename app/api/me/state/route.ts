@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/supabase/server";
+import { prisma } from "@/lib/prisma";
 import { buildSnapshot, buildProgressFromRows, defaultProgressRows } from "@/services/learning";
 import type { AttemptRow, ProfileRow, TopicProgressRow } from "@/services/learning";
 import type { AppProgress } from "@/types/bank-exam";
@@ -14,25 +15,45 @@ export async function GET() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const [profileResult, progressResult, attemptsResult] = await Promise.all([
-    supabase.from("users").select("id,name,email,created_at").eq("id", user.id).maybeSingle(),
-    supabase
-      .from("user_topic_progress")
-      .select("topic_id,completed,revision_required,bookmarked,completed_at,revision_completed_at,reading_progress,notes,updated_at")
-      .eq("user_id", user.id),
-    supabase
-      .from("user_question_attempts")
-      .select("question_id,selected_answer,is_correct,attempted_at")
-      .eq("user_id", user.id)
-      .order("attempted_at", { ascending: false }),
+  const profile = await prisma.user.upsert({
+    where: { id: user.id },
+    create: {
+      id: user.id,
+      name: user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Learner",
+      email: user.email ?? `${user.id}@example.com`,
+    },
+    update: {
+      name: user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Learner",
+      email: user.email ?? `${user.id}@example.com`,
+    },
+  });
+
+  const [progressRows, attempts] = await Promise.all([
+    prisma.userTopicProgress.findMany({
+      where: { userId: user.id },
+      orderBy: { updatedAt: "desc" },
+    }),
+    prisma.userQuestionAttempt.findMany({
+      where: { userId: user.id },
+      orderBy: { attemptedAt: "desc" },
+    }),
   ]);
 
-  const profile = profileResult.data as ProfileRow | null;
-  const progressRows = (progressResult.data ?? []) as TopicProgressRow[];
-  const attempts = (attemptsResult.data ?? []) as AttemptRow[];
+  const normalizedProgressRows = progressRows.map<TopicProgressRow>((row) => ({
+    topic_id: row.topicId,
+    completed: row.completed,
+    revision_required: row.revisionRequired,
+    bookmarked: row.bookmarked,
+    completed_at: row.completedAt ? row.completedAt.toISOString() : null,
+    revision_completed_at: row.revisionCompletedAt ? row.revisionCompletedAt.toISOString() : null,
+    reading_progress: row.readingProgress,
+    notes: row.notes,
+    updated_at: row.updatedAt.toISOString(),
+  }));
+
   const progress = buildProgressFromRows(
-    progressRows.length
-      ? progressRows
+    normalizedProgressRows.length
+      ? normalizedProgressRows
       : defaultProgressRows({
           completedTopicIds: [],
           bookmarkedTopicIds: [],
@@ -42,7 +63,21 @@ export async function GET() {
           activities: [],
         }),
   );
-  const snapshot = buildSnapshot(profile, progress, attempts);
+  const snapshot = buildSnapshot(
+    {
+      id: profile.id,
+      name: profile.name,
+      email: profile.email,
+      created_at: profile.createdAt.toISOString(),
+    } as ProfileRow,
+    progress,
+    attempts.map<AttemptRow>((row) => ({
+      question_id: row.questionId,
+      selected_answer: row.selectedAnswer,
+      is_correct: row.isCorrect,
+      attempted_at: row.attemptedAt.toISOString(),
+    })),
+  );
 
   return NextResponse.json({ profile, progress, snapshot });
 }
@@ -58,50 +93,88 @@ export async function POST(request: Request) {
   }
 
   const body = (await request.json()) as { progress: AppProgress };
-  const existingResult = await supabase
-    .from("user_topic_progress")
-    .select("topic_id,completed,revision_required,bookmarked,completed_at,revision_completed_at,reading_progress,notes,updated_at")
-    .eq("user_id", user.id);
-  const existingRows = (existingResult.data ?? []) as TopicProgressRow[];
-  const existingMap = new Map(existingRows.map((row) => [row.topic_id, row]));
+
+  const existingRows = await prisma.userTopicProgress.findMany({
+    where: { userId: user.id },
+  });
+  const existingMap = new Map(existingRows.map((row) => [row.topicId, row]));
   const rows = defaultProgressRows(body.progress).map((row) => {
     const existing = existingMap.get(row.topic_id);
     return {
       ...row,
-      completed_at: row.completed ? existing?.completed_at ?? row.completed_at : null,
-      revision_completed_at: row.revision_required ? existing?.revision_completed_at ?? null : null,
+      completed_at: row.completed ? existing?.completedAt?.toISOString() ?? row.completed_at : null,
+      revision_completed_at: row.revision_required ? existing?.revisionCompletedAt?.toISOString() ?? null : null,
       updated_at: new Date().toISOString(),
     };
   });
 
-  const { error } = await supabase.from("user_topic_progress").upsert(
-    rows.map((row) => ({
-      user_id: user.id,
-      topic_id: row.topic_id,
-      completed: row.completed,
-      revision_required: row.revision_required,
-      bookmarked: row.bookmarked,
-      completed_at: row.completed_at,
-      revision_completed_at: row.revision_completed_at,
-      reading_progress: row.reading_progress,
-      notes: row.notes,
-      updated_at: row.updated_at,
-    })),
-    { onConflict: "user_id,topic_id" },
+  await Promise.all(
+    rows.map((row) =>
+      prisma.userTopicProgress.upsert({
+        where: {
+          userId_topicId: {
+            userId: user.id,
+            topicId: row.topic_id,
+          },
+        },
+        create: {
+          userId: user.id,
+          topicId: row.topic_id,
+          completed: row.completed,
+          revisionRequired: row.revision_required,
+          bookmarked: row.bookmarked,
+          completedAt: row.completed_at ? new Date(row.completed_at) : null,
+          revisionCompletedAt: row.revision_completed_at ? new Date(row.revision_completed_at) : null,
+          readingProgress: row.reading_progress,
+          notes: row.notes,
+          updatedAt: new Date(row.updated_at),
+        },
+        update: {
+          completed: row.completed,
+          revisionRequired: row.revision_required,
+          bookmarked: row.bookmarked,
+          completedAt: row.completed_at ? new Date(row.completed_at) : null,
+          revisionCompletedAt: row.revision_completed_at ? new Date(row.revision_completed_at) : null,
+          readingProgress: row.reading_progress,
+          notes: row.notes,
+        },
+      }),
+    ),
   );
 
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
-  }
+  const attempts = await prisma.userQuestionAttempt.findMany({
+    where: { userId: user.id },
+    orderBy: { attemptedAt: "desc" },
+  });
 
-  const attemptsResult = await supabase
-    .from("user_question_attempts")
-    .select("question_id,selected_answer,is_correct,attempted_at")
-    .eq("user_id", user.id)
-    .order("attempted_at", { ascending: false });
+  const refreshedProfile = await prisma.user.upsert({
+    where: { id: user.id },
+    create: {
+      id: user.id,
+      name: user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Learner",
+      email: user.email ?? `${user.id}@example.com`,
+    },
+    update: {
+      name: user.user_metadata?.name ?? user.email?.split("@")[0] ?? "Learner",
+      email: user.email ?? `${user.id}@example.com`,
+    },
+  });
 
-  const profileResult = await supabase.from("users").select("id,name,email,created_at").eq("id", user.id).maybeSingle();
-  const snapshot = buildSnapshot(profileResult.data as ProfileRow | null, body.progress, (attemptsResult.data ?? []) as AttemptRow[]);
+  const snapshot = buildSnapshot(
+    {
+      id: refreshedProfile.id,
+      name: refreshedProfile.name,
+      email: refreshedProfile.email,
+      created_at: refreshedProfile.createdAt.toISOString(),
+    } as ProfileRow,
+    body.progress,
+    attempts.map<AttemptRow>((row) => ({
+      question_id: row.questionId,
+      selected_answer: row.selectedAnswer,
+      is_correct: row.isCorrect,
+      attempted_at: row.attemptedAt.toISOString(),
+    })),
+  );
 
   return NextResponse.json({ ok: true, snapshot });
 }
